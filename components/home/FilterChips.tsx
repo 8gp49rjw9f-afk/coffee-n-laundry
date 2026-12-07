@@ -5,9 +5,9 @@ import Link from "next/link";
 import type { MapFilters, PlaceType } from "@/lib/types";
 
 /*
- * Two toggles, and a way in to add a place.
+ * Three equal blocks: ADD, then the two switches.
  *
- * WHAT CHANGED, AND WHY IT IS NOT COSMETIC.
+ * WHAT CHANGED FROM THE ORIGINAL ROW, AND WHY IT IS NOT COSMETIC.
  *
  * The row used to be three buttons where one of them was always on:
  * All, Barista, Laundry, mutually exclusive. Choosing Barista turned
@@ -26,31 +26,26 @@ import type { MapFilters, PlaceType } from "@/lib/types";
  * snapping back to All — would mean a control that sometimes ignores
  * a press. The chip row simply reports that nothing is shown.
  *
- * THE ADD ENTRY, AND WHY IT IS SHORT
+ * THE ADD ENTRY
  *
- * "+ Add a place" was the label here for one commit, and it was too
- * long: three items on one row, and the two switches are the ones
- * that have to stay readable — a toggle whose label is truncated is
- * a toggle nobody trusts. So the entry is `ADD`, capitalised, which
- * is the word the site already uses and the whole of what it means.
+ * "+ Add a place" was the label here first, and it was too long:
+ * three items on one row, and the two switches are the ones that have
+ * to stay readable — a label truncated to "Baris…" is a toggle
+ * nobody trusts. So the entry is `ADD`, capitalised, which is the
+ * word the site already uses and the whole of what it means.
  *
- * IT ALSO MOVED TO THE LEFT. The row reads filter-then-act when the
- * act is at the end and the filters are what the eye lands on first;
- * with ADD first, the row opens with the thing that is not a filter
- * at all, and the two switches sit together on the right where they
- * belong to each other.
- *
- * IT DOES NOT GROW. `flex-1` on this link made all three items share
- * the row evenly, which read as three equal filters and gave the two
- * characters of this label the same width as a two-word one. The
- * switches keep `flex-1` — they are what has to stay legible — and
- * the link is sized to its own text with `flex-none`, so it sits at
- * the left at its natural width and the switches take what is left.
+ * IT SITS ON THE LEFT AND TAKES A THIRD OF THE ROW, like the two
+ * switches beside it. `flex-1` on all three is what makes that true:
+ * the row is one line of equal blocks, and the eye reads the whole
+ * strip as a single control group with one act at its head. An
+ * earlier pass sized this link to its own text with `flex-none`,
+ * which made it a small chip beside two wide ones — a third of the
+ * width was the intent, not a slot for four characters.
  *
  * It is a link and not a third chip, on purpose: chips hold state and
- * this one leaves the page. Same height, same rounding, so the row
- * still reads as one line — but grey on white, so nobody mistakes it
- * for a filter they can switch.
+ * this one leaves the page. Same height, same rounding, same width,
+ * so the row reads as one line — but grey on white, so nobody
+ * mistakes it for a filter they can switch.
  */
 
 export function FilterChips({
@@ -105,7 +100,7 @@ export function FilterChips({
     <div className="flex gap-2">
       <Link
         href="/new"
-        className="flex min-h-11 flex-none items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold tracking-wide text-slate-700 transition hover:bg-slate-50"
+        className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold tracking-wide text-slate-700 transition hover:bg-slate-50"
       >
         ADD
       </Link>
