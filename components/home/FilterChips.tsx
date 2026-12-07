@@ -40,8 +40,12 @@ import type { MapFilters, PlaceType } from "@/lib/types";
  * at all, and the two switches sit together on the right where they
  * belong to each other.
  *
- * `shrink-0` keeps it from being squeezed by the two switches; it is
- * a fixed-width word now, not a flexible one.
+ * IT DOES NOT GROW. `flex-1` on this link made all three items share
+ * the row evenly, which read as three equal filters and gave the two
+ * characters of this label the same width as a two-word one. The
+ * switches keep `flex-1` — they are what has to stay legible — and
+ * the link is sized to its own text with `flex-none`, so it sits at
+ * the left at its natural width and the switches take what is left.
  *
  * It is a link and not a third chip, on purpose: chips hold state and
  * this one leaves the page. Same height, same rounding, so the row
@@ -101,7 +105,7 @@ export function FilterChips({
     <div className="flex gap-2">
       <Link
         href="/new"
-        className="flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold tracking-wide text-slate-700 transition hover:bg-slate-50"
+        className="flex min-h-11 flex-none items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold tracking-wide text-slate-700 transition hover:bg-slate-50"
       >
         ADD
       </Link>
