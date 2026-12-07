@@ -31,8 +31,8 @@ export interface MePoint {
  *
  * `worldCopyJump` picks up the world on the other side of the date
  * line, which is what makes a drag west from Tokyo keep going instead
- * of hitting a wall. Nothing bounds longitude now, and nothing needs
- * to — Leaflet repeats the world indefinitely that way.
+ * of hitting a wall. Nothing bounds longitude, and nothing needs to —
+ * Leaflet repeats the world indefinitely that way.
  *
  * LATITUDE IS SEALED BY A FLOOR AND A CEILING, not by latitude
  * clamping. `maxBounds` was tried and removed: it bounds the view in
@@ -43,56 +43,84 @@ export interface MePoint {
  * vertical clamp allows 90, and at that latitude the Mercator
  * projection stretches the world so far that a single tile fills the
  * screen and there is nothing left to read. 76 puts Svalbard and
- * northern Greenland inside the frame — the northernmost settlement
- * on earth is at 78 — and 56 puts Cape Horn just inside the south,
- * which is where the last inhabited land ends.
- *
- * The cost, stated plainly: five degrees of empty Arctic and
- * Antarctic are now unreachable, and nothing is on them.
+ * northern Greenland inside the frame; 56 puts Cape Horn just inside
+ * the south.
  */
 const NORTH_LIMIT = 76;
 const SOUTH_LIMIT = -56;
 
 /*
- * The one that actually holds the line.
+ * THE CLAMP THAT FROZE THE MAP ON A PHONE, AND WHAT FIXED IT.
  *
- * `maxBounds` is unset — it would re-break the east-west wrap — so
- * the ceiling is enforced on every move instead: read the centre, and
- * push it back if it has crossed either limit. `move` rather than
- * `moveend`, because a drag has to be corrected while the finger is
- * still moving, or the map visibly jumps at the end of the gesture.
+ * The first version listened on `move` and pushed the centre back on
+ * every event. On a desktop that is fine: a drag is a handful of
+ * mouse-move events and the correction lands between them. On a
+ * touchscreen it is not — a finger produces `move` events at frame
+ * rate, the clamp fires inside one of them, `setView` emits `move`
+ * synchronously, and the two end up re-entering each other while the
+ * finger is still pushing upward. The map stopped responding and
+ * stayed stopped. Reported as "it gets stuck and I cannot move the
+ * map any more", on a phone only.
  *
- * The call is guarded by a comparison before it happens. Setting the
- * centre fires `move` again — unguarded, that is what turns a clamp
- * into a loop and a frozen tab.
+ * Three changes, and all three matter:
+ *
+ *   1. IT LISTENS ON `dragend` AND `zoomend`, NOT ON `move`. A gesture
+ *      is corrected once, after it finishes, which is also the only
+ *      moment the result is stable. Nothing runs mid-drag, so nothing
+ *      can fight the finger.
+ *
+ *   2. IT SETS THE CENTRE DIRECTLY rather than through setView. A
+ *      pan is what is wanted here and `panTo` does exactly that, with
+ *      no zoom recalculation and no animation to interleave with.
+ *
+ *   3. IT CANNOT RE-ENTER. A ref records that a correction is in
+ *      flight; the handler returns immediately if one is. The ref is
+ *      cleared on the next frame rather than at the end of the call,
+ *      because the `move` it triggers arrives before the call returns.
+ *
+ * The visible behaviour is the same as intended all along: you cannot
+ * scroll past 76 north or 56 south, and you can still circle the
+ * globe east and west without limit. What is gone is the freeze.
  */
 function ClampLatitude() {
   const map = useMap();
 
   useEffect(() => {
+    let adjusting = false;
+
     function hold() {
+      if (adjusting) return;
+
       const centre = map.getCenter();
 
-      if (centre.lat > NORTH_LIMIT) {
-        map.setView([NORTH_LIMIT, centre.lng], map.getZoom(), {
-          animate: false,
-        });
-        return;
-      }
+      let target: number | null = null;
 
-      if (centre.lat < SOUTH_LIMIT) {
-        map.setView([SOUTH_LIMIT, centre.lng], map.getZoom(), {
-          animate: false,
-        });
-      }
+      if (centre.lat > NORTH_LIMIT) target = NORTH_LIMIT;
+      if (centre.lat < SOUTH_LIMIT) target = SOUTH_LIMIT;
+
+      if (target == null) return;
+
+      adjusting = true;
+
+      map.panTo([target, centre.lng], { animate: false });
+
+      /* Cleared on the next frame, not here: the `move` this pan
+         emits is delivered before this call returns. */
+      requestAnimationFrame(() => {
+        adjusting = false;
+      });
     }
 
+    /* Once at mount, in case a restored view starts outside the
+       limits — there is no gesture to wait for in that case. */
     hold();
 
-    map.on("move", hold);
+    map.on("dragend", hold);
+    map.on("zoomend", hold);
 
     return () => {
-      map.off("move", hold);
+      map.off("dragend", hold);
+      map.off("zoomend", hold);
     };
   }, [map]);
 
@@ -528,7 +556,7 @@ export default function WorldMap({
       {/* ---------- desktop: panel beside the map ---------- */}
 
       <div
-        className="relative hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:flex"
+        className="relative hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:flex"
         style={{ height: "min(68vh, 620px)" }}
       >
         {panelOpen && (
