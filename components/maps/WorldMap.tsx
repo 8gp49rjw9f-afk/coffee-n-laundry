@@ -27,6 +27,79 @@ export interface MePoint {
 }
 
 /*
+ * The map wraps east and west, and stops at the poles.
+ *
+ * `worldCopyJump` picks up the world on the other side of the date
+ * line, which is what makes a drag west from Tokyo keep going instead
+ * of hitting a wall. Nothing bounds longitude now, and nothing needs
+ * to — Leaflet repeats the world indefinitely that way.
+ *
+ * LATITUDE IS SEALED BY A FLOOR AND A CEILING, not by latitude
+ * clamping. `maxBounds` was tried and removed: it bounds the view in
+ * all four directions, so it killed the wrap-around it sat beside.
+ * The pair below does only the vertical half.
+ *
+ * 76 north and 56 south, rather than the full 90: Leaflet's own
+ * vertical clamp allows 90, and at that latitude the Mercator
+ * projection stretches the world so far that a single tile fills the
+ * screen and there is nothing left to read. 76 puts Svalbard and
+ * northern Greenland inside the frame — the northernmost settlement
+ * on earth is at 78 — and 56 puts Cape Horn just inside the south,
+ * which is where the last inhabited land ends.
+ *
+ * The cost, stated plainly: five degrees of empty Arctic and
+ * Antarctic are now unreachable, and nothing is on them.
+ */
+const NORTH_LIMIT = 76;
+const SOUTH_LIMIT = -56;
+
+/*
+ * The one that actually holds the line.
+ *
+ * `maxBounds` is unset — it would re-break the east-west wrap — so
+ * the ceiling is enforced on every move instead: read the centre, and
+ * push it back if it has crossed either limit. `move` rather than
+ * `moveend`, because a drag has to be corrected while the finger is
+ * still moving, or the map visibly jumps at the end of the gesture.
+ *
+ * The call is guarded by a comparison before it happens. Setting the
+ * centre fires `move` again — unguarded, that is what turns a clamp
+ * into a loop and a frozen tab.
+ */
+function ClampLatitude() {
+  const map = useMap();
+
+  useEffect(() => {
+    function hold() {
+      const centre = map.getCenter();
+
+      if (centre.lat > NORTH_LIMIT) {
+        map.setView([NORTH_LIMIT, centre.lng], map.getZoom(), {
+          animate: false,
+        });
+        return;
+      }
+
+      if (centre.lat < SOUTH_LIMIT) {
+        map.setView([SOUTH_LIMIT, centre.lng], map.getZoom(), {
+          animate: false,
+        });
+      }
+    }
+
+    hold();
+
+    map.on("move", hold);
+
+    return () => {
+      map.off("move", hold);
+    };
+  }, [map]);
+
+  return null;
+}
+
+/*
  * How tall the place card is on a phone, in pixels. The map needs the
  * same number to lift its controls clear of the card — a CSS class
  * cannot be read back from here.
@@ -239,11 +312,6 @@ function TheMap({
        * floor is real at every coordinate instead of depending on
        * which city is in view.
        *
-       * WHAT IT COSTS: one level of closeness. Nothing on this map
-       * needs more — the pins are chosen by eye and by address, and
-       * the zoom bar's "+" now stops honestly at the deepest level
-       * the tiles can fill.
-       *
        * BEFORE RAISING IT BACK: the number here and the number on the
        * TileLayer have to agree with what the source actually serves,
        * or the grey returns. Raising both past OSM's floor is a
@@ -260,6 +328,7 @@ function TheMap({
         worldCopyJump
         style={{ height: "100%", width: "100%" }}
       >
+        <ClampLatitude />
         <MapState onZoom={onZoom} onBounds={onBounds} />
         <MapResizeFix trigger={panelOpen} />
 
