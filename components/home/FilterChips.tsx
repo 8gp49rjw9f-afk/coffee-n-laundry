@@ -26,12 +26,22 @@ import type { MapFilters, PlaceType } from "@/lib/types";
  * snapping back to All — would mean a control that sometimes ignores
  * a press. The chip row simply reports that nothing is shown.
  *
- * ALL IS GONE AS A CHIP, because it no longer names a choice. What
- * replaces it is the thing the row was missing: a way to ADD a place.
- * The site's whole reason to exist is that people put their own pins
- * down, and until now that lived only in the card further down and in
- * the hamburger. Here it sits beside the two switches, on the row
- * every visitor reads first.
+ * THE ADD ENTRY, AND WHY IT IS SHORT
+ *
+ * "+ Add a place" was the label here for one commit, and it was too
+ * long: three items on one row, and the two switches are the ones
+ * that have to stay readable — a toggle whose label is truncated is
+ * a toggle nobody trusts. So the entry is `ADD`, capitalised, which
+ * is the word the site already uses and the whole of what it means.
+ *
+ * IT ALSO MOVED TO THE LEFT. The row reads filter-then-act when the
+ * act is at the end and the filters are what the eye lands on first;
+ * with ADD first, the row opens with the thing that is not a filter
+ * at all, and the two switches sit together on the right where they
+ * belong to each other.
+ *
+ * `shrink-0` keeps it from being squeezed by the two switches; it is
+ * a fixed-width word now, not a flexible one.
  *
  * It is a link and not a third chip, on purpose: chips hold state and
  * this one leaves the page. Same height, same rounding, so the row
@@ -52,9 +62,9 @@ export function FilterChips({
    * A toggle set lives in `type` too, rather than in a new field, so
    * that anything reading MapFilters keeps working: `type` now means
    * "which kinds are shown", and `all` — the value every stored
-   * filter starts at — means both. Linking.ts, the map's own badge
-   * count and every saved filter therefore keep their meaning without
-   * being touched.
+   * filter starts at — means both. The map's own badge count and
+   * every saved filter therefore keep their meaning without being
+   * touched.
    */
   const bothOn = filters.type === "all";
 
@@ -89,6 +99,13 @@ export function FilterChips({
 
   return (
     <div className="flex gap-2">
+      <Link
+        href="/new"
+        className="flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold tracking-wide text-slate-700 transition hover:bg-slate-50"
+      >
+        ADD
+      </Link>
+
       <TypeChip
         label="☕ Barista"
         active={showCoffee}
@@ -102,13 +119,6 @@ export function FilterChips({
         onClick={() => toggle("laundry")}
         tone="laundry"
       />
-
-      <Link
-        href="/new"
-        className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-      >
-        + Add a place
-      </Link>
     </div>
   );
 }
