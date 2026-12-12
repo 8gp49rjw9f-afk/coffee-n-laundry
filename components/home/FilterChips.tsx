@@ -26,26 +26,34 @@ import type { MapFilters, PlaceType } from "@/lib/types";
  * snapping back to All — would mean a control that sometimes ignores
  * a press. The chip row simply reports that nothing is shown.
  *
- * THE ADD ENTRY
+ * THE ADD ENTRY, AND WHY IT IS DARK
  *
- * "+ Add a place" was the label here first, and it was too long:
- * three items on one row, and the two switches are the ones that have
- * to stay readable — a label truncated to "Baris…" is a toggle
- * nobody trusts. So the entry is `ADD`, capitalised, which is the
- * word the site already uses and the whole of what it means.
+ * The label is `ADD`: the whole of what it means, the word the site
+ * already uses, and short enough that `Barista` and `Laundry` keep
+ * their full labels beside it. A toggle truncated to "Baris…" is a
+ * toggle nobody trusts.
  *
- * IT SITS ON THE LEFT AND TAKES A THIRD OF THE ROW, like the two
- * switches beside it. `flex-1` on all three is what makes that true:
- * the row is one line of equal blocks, and the eye reads the whole
- * strip as a single control group with one act at its head. An
- * earlier pass sized this link to its own text with `flex-none`,
- * which made it a small chip beside two wide ones — a third of the
- * width was the intent, not a slot for four characters.
+ * It was a white chip with a grey border for two commits, and it read
+ * as the least important thing in the row — a disabled control rather
+ * than an action. The two switches light up in coffee brown and sky
+ * blue when they are on, so a white block between them has no weight
+ * at all.
  *
- * It is a link and not a third chip, on purpose: chips hold state and
- * this one leaves the page. Same height, same rounding, same width,
- * so the row reads as one line — but grey on white, so nobody
- * mistakes it for a filter they can switch.
+ * It is slate-900 now, full and white-on-dark, which is the site's
+ * action colour — the same one the "+ Add a place" button uses
+ * further down the page. That makes it the darkest thing in the row,
+ * so the eye lands on it first, and it cannot be mistaken for a third
+ * filter: neither switch is ever this dark.
+ *
+ * THE `+` IS PART OF THE LABEL, not decoration. `ADD` alone says what
+ * the control means but not what it does; with the glyph in front it
+ * reads as an action in the same breath, which is the whole reason
+ * this entry has weight in the first place. It costs almost no width.
+ *
+ * IT TAKES A THIRD OF THE ROW, like the two switches beside it.
+ * `flex-1` on all three is what makes that true: the row is one line
+ * of equal blocks, and the eye reads the whole strip as a single
+ * control group with one act at its head.
  */
 
 export function FilterChips({
@@ -100,9 +108,9 @@ export function FilterChips({
     <div className="flex gap-2">
       <Link
         href="/new"
-        className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold tracking-wide text-slate-700 transition hover:bg-slate-50"
+        className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-bold tracking-wide text-white shadow transition hover:bg-slate-800"
       >
-        ADD
+        + ADD
       </Link>
 
       <TypeChip
