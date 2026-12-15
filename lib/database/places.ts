@@ -398,3 +398,95 @@ export async function getGlobalCounts() {
     users: users.count ?? 0,
   };
 }
+
+/*
+ * THE FIVE MOST RECENT PINS, for the small strip at the foot of the
+ * home page.
+ *
+ * One read, six columns, five rows. It is deliberately not built on
+ * `places_with_freshness`: that view carries every price, payment
+ * method and photo path a pin has, and none of it is wanted to print
+ * a line of three words. The plain `places` table is the right size
+ * for this — the same table the counts above already read.
+ *
+ * `created_at` descending is what makes it "the newest", and it is
+ * the column the ordering already relies on everywhere else.
+ *
+ * THE JOIN IS NOT DONE HERE. `created_by` is an id and the strip has
+ * to print a name, which means a second read of `profiles` — but a
+ * join on `places` would have to be spelled out in the select and
+ * would drop a row whose creator was deleted. The names are fetched
+ * by the caller, once, for the handful of ids this returns.
+ */
+export interface RecentPlaceRow {
+  id: string;
+  name: string;
+  place_type: PlaceType;
+  city: string | null;
+  country: string | null;
+  country_code: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export async function getRecentPlaces(
+  limit = 5
+): Promise<RecentPlaceRow[]> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("places")
+    .select(
+      "id, name, place_type, city, country, country_code, created_by, created_at"
+    )
+    .neq("status", "closed")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    /* A quiet read on a page that already draws the map: a failure
+       here leaves the strip off rather than taking the page down. */
+    console.error("[getRecentPlaces]", error.message);
+
+    return [];
+  }
+
+  return (data ?? []) as RecentPlaceRow[];
+}
+
+/*
+ * Usernames for a handful of ids, in one read.
+ *
+ * Returns a map rather than rows, because the caller has to look each
+ * id up by the place it belongs to. An id with no profile — a deleted
+ * account — is simply absent from the map, and the caller prints its
+ * fallback. No row is dropped for it.
+ */
+export async function displayNamesFor(
+  userIds: string[]
+): Promise<Record<string, string>> {
+  const unique = [...new Set(userIds.filter(Boolean))];
+
+  if (unique.length === 0) return {};
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, username")
+    .in("id", unique);
+
+  if (error) {
+    console.error("[displayNamesFor]", error.message);
+
+    return {};
+  }
+
+  const names: Record<string, string> = {};
+
+  for (const row of data ?? []) {
+    if (row.username) names[row.id] = row.username;
+  }
+
+  return names;
+}
