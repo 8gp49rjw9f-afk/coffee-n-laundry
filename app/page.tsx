@@ -19,6 +19,18 @@ import { getSettings } from "@/lib/services/settings";
  * "verified N days ago" line is identical on the server and in the
  * browser — computing it with Date.now() on both sides is what breaks
  * hydration.
+ *
+ * THE PITCH CARD IS GONE. It carried a heading — "Everything here
+ * comes from people who were actually there" — a paragraph about real
+ * prices and payment methods, and the two buttons. The heading and the
+ * paragraph were saying what the map already shows by existing, on a
+ * page whose first screen is the map itself. Removed whole rather than
+ * trimmed, because half a pitch is still a pitch.
+ *
+ * The two buttons moved down to the Just added card, which is now the
+ * last thing on the page and the natural place for them: somebody who
+ * has just read five places other people added is the person most
+ * likely to press Add.
  */
 
 export default async function HomePage() {
@@ -94,93 +106,95 @@ export default async function HomePage() {
         </Card>
       </section>
 
-      <section className="mt-4">
-        <Card>
-          <h2 className="text-base font-bold text-slate-900">
-            Everything here comes from people who were actually there.
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-600">
-            Real prices with a currency. Which payments are accepted. Whether
-            the detergent is included. When someone last checked.
-          </p>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link
-              href="/new"
-              className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 font-semibold text-white hover:bg-slate-800"
-            >
-              + Add a place
-            </Link>
-
-            <Link
-              href="/about"
-              className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              How it works
-            </Link>
-          </div>
-        </Card>
-      </section>
-
       {/*
-       * JUST ADDED — five lines, at the very foot of the page.
+       * JUST ADDED — a white card now, like the two above it, and the
+       * last block on the page.
        *
-       * Deliberately the quietest thing here. No card, no heading, no
-       * border: it is a list of who put what where, and dressing it in
-       * a panel would make it look like a feature. It is not one — it
-       * is evidence that other people are using the map.
+       * It spent one commit as bare text at the foot of the page, kept
+       * deliberately plain so it would not read as a feature. It is in
+       * a `Card` now because the page has a shape — white blocks on a
+       * grey field — and a lone paragraph of loose lines at the bottom
+       * broke it. Consistency won: this is the same container as
+       * everything around it.
        *
-       * ONE LINE PER PIN, in the shape the site already uses for
-       * place-of-origin: country, then the name, then who added it.
-       * The country comes from `country`, with `country_code` beside
-       * it — the strip is read in a glance, and "Singapore" takes
-       * more room than the fact deserves.
+       * The rows are laid out with space between the two halves rather
+       * than run together in one sentence. Left is the place — glyph,
+       * name — and right is where that pin is. The eye scans the left
+       * column for names and the right for places, which is what a
+       * list of five is for; a single middot chain makes both read
+       * slower.
        *
-       * THE GLYPH IS THE TYPE, not decoration: it is the same ☕ and 🧺
-       * as the map's pins, so the line can be read without reading the
-       * words. The name links to the place, which is the whole point
-       * of the strip — it is a way in, not a scoreboard.
+       * Each row is a full-width link with a hover, so the target is
+       * the whole line and not just the name — the strip exists to be
+       * a way into a place, and a small target works against that.
        *
-       * A DELETED ACCOUNT PRINTS `added` WITH NO NAME, and the row
-       * stays. Dropping the line would quietly rewrite history: the
-       * place is still on the map, and whoever added it is not the
-       * part that matters here.
+       * THE COUNTRY IS THE CITY IF THERE IS ONE. `city` is more
+       * specific and more useful — "Bangkok" tells somebody more than
+       * "Thailand" — and `country` is the fallback for a place that
+       * was pinned without one.
        *
-       * WHEN THERE IS NOTHING TO SHOW the block does not render at all
-       * — no "nothing yet" sentence. An empty state here would be a
-       * heading over an absence, on a page that already says what it
-       * is.
+       * A DELETED ACCOUNT PRINTS NO NAME and the row stays: the place
+       * is still on the map, and removing the line would quietly
+       * rewrite what happened.
+       *
+       * WHEN THERE IS NOTHING TO SHOW the card does not render at all
+       * — no "nothing yet" sentence, and no empty container.
        */}
       {recent.length > 0 && (
-        <section className="mt-8 pb-4">
-          <h2 className="text-xs font-bold uppercase tracking-wide text-slate-400">
-            Just added
-          </h2>
+        <section className="mt-4 pb-8">
+          <Card>
+            <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              Just added
+            </h2>
 
-          <ul className="mt-2 space-y-1">
-            {recent.map((row) => {
-              const where = row.country ?? row.city ?? "—";
-              const who = names[row.created_by ?? ""] ?? null;
+            <ul className="mt-3 divide-y divide-slate-100">
+              {recent.map((row) => {
+                const where = row.city ?? row.country ?? "—";
+                const who = names[row.created_by ?? ""] ?? null;
 
-              return (
-                <li key={row.id} className="text-sm text-slate-500">
-                  <span className="text-slate-400">{where}</span>
-                  {" · "}
-                  <Link
-                    href={`/place/${row.id}`}
-                    className="font-semibold text-slate-700 underline-offset-2 hover:text-slate-900 hover:underline"
-                  >
-                    {row.place_type === "coffee" ? "☕" : "🧺"} {row.name}
-                  </Link>
-                  {" · "}
-                  <span className="text-slate-400">
-                    {who ? `by ${who}` : "added"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                return (
+                  <li key={row.id}>
+                    <Link
+                      href={`/place/${row.id}`}
+                      className="flex items-center gap-3 py-2.5 transition hover:text-slate-900"
+                    >
+                      <span className="text-xl">
+                        {row.place_type === "coffee" ? "☕" : "🧺"}
+                      </span>
+
+                      <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">
+                        {row.name}
+                      </span>
+
+                      <span className="shrink-0 text-xs text-slate-500">
+                        {where}
+                        {who && (
+                          <span className="text-slate-400"> · {who}</span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* The two ways forward, at the end of the card. */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href="/new"
+                className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 font-semibold text-white transition hover:bg-slate-800"
+              >
+                + Add a place
+              </Link>
+
+              <Link
+                href="/about"
+                className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold text-slate-800 transition hover:bg-slate-50"
+              >
+                How it works
+              </Link>
+            </div>
+          </Card>
         </section>
       )}
     </main>
