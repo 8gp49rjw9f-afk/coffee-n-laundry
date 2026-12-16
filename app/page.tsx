@@ -22,15 +22,17 @@ import { getSettings } from "@/lib/services/settings";
  *
  * THE PITCH CARD IS GONE. It carried a heading — "Everything here
  * comes from people who were actually there" — a paragraph about real
- * prices and payment methods, and the two buttons. The heading and the
- * paragraph were saying what the map already shows by existing, on a
- * page whose first screen is the map itself. Removed whole rather than
- * trimmed, because half a pitch is still a pitch.
+ * prices and payment methods, and the two buttons. The heading said
+ * what the map already shows by existing, on a page whose first
+ * screen is the map itself.
  *
- * The two buttons moved down to the Just added card, which is now the
- * last thing on the page and the natural place for them: somebody who
- * has just read five places other people added is the person most
- * likely to press Add.
+ * THE BUTTONS ARE GONE TOO, and that is the final shape of this page:
+ * nothing below the map asks for anything. The way in to adding a
+ * place is the dark `+ ADD` at the head of the chip row, which sits
+ * against the map where somebody has just seen that a pin is missing
+ * — not a pair of buttons at the foot of the page, after the reader
+ * has scrolled past everything. "How it works" is unchanged in the
+ * hamburger for anyone who goes looking.
  */
 
 export default async function HomePage() {
@@ -107,34 +109,28 @@ export default async function HomePage() {
       </section>
 
       {/*
-       * JUST ADDED — a white card now, like the two above it, and the
-       * last block on the page.
+       * JUST ADDED — the last block on the page, and now the only
+       * thing below the map besides the counts.
        *
-       * It spent one commit as bare text at the foot of the page, kept
-       * deliberately plain so it would not read as a feature. It is in
-       * a `Card` now because the page has a shape — white blocks on a
-       * grey field — and a lone paragraph of loose lines at the bottom
-       * broke it. Consistency won: this is the same container as
-       * everything around it.
+       * TWO COLUMNS, read across: the place on the left, the person on
+       * the right. An earlier pass ran everything into one line with
+       * separators and a city tucked in beside the name; the name and
+       * the place it sits in were competing for the same glance.
        *
-       * The rows are laid out with space between the two halves rather
-       * than run together in one sentence. Left is the place — glyph,
-       * name — and right is where that pin is. The eye scans the left
-       * column for names and the right for places, which is what a
-       * list of five is for; a single middot chain makes both read
-       * slower.
+       * The city is in brackets, right after the name, because that is
+       * what it is — a qualifier on the place, not a separate fact.
+       * "Narrative (Singapore)" reads as one thing; the two-column
+       * version that put it on the far right did not.
        *
-       * Each row is a full-width link with a hover, so the target is
-       * the whole line and not just the name — the strip exists to be
-       * a way into a place, and a small target works against that.
+       * AND IT IS THE CITY, not the country, in the brackets: Bangkok
+       * says more to somebody than Thailand does. `country` is the
+       * fallback for a pin that was dropped without a city.
        *
-       * THE COUNTRY IS THE CITY IF THERE IS ONE. `city` is more
-       * specific and more useful — "Bangkok" tells somebody more than
-       * "Thailand" — and `country` is the fallback for a place that
-       * was pinned without one.
+       * The whole row is the link, so the target is the line and not
+       * the name alone — the card exists to be a way into a place.
        *
-       * A DELETED ACCOUNT PRINTS NO NAME and the row stays: the place
-       * is still on the map, and removing the line would quietly
+       * A DELETED ACCOUNT PRINTS `added by —` and the row stays: the
+       * place is still on the map, and dropping the line would quietly
        * rewrite what happened.
        *
        * WHEN THERE IS NOTHING TO SHOW the card does not render at all
@@ -149,7 +145,7 @@ export default async function HomePage() {
 
             <ul className="mt-3 divide-y divide-slate-100">
               {recent.map((row) => {
-                const where = row.city ?? row.country ?? "—";
+                const where = row.city ?? row.country ?? null;
                 const who = names[row.created_by ?? ""] ?? null;
 
                 return (
@@ -158,42 +154,25 @@ export default async function HomePage() {
                       href={`/place/${row.id}`}
                       className="flex items-center gap-3 py-2.5 transition hover:text-slate-900"
                     >
-                      <span className="text-xl">
-                        {row.place_type === "coffee" ? "☕" : "🧺"}
-                      </span>
-
                       <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">
                         {row.name}
+                        {where && (
+                          <span className="font-normal text-slate-500">
+                            {" ("}
+                            {where}
+                            {")"}
+                          </span>
+                        )}
                       </span>
 
-                      <span className="shrink-0 text-xs text-slate-500">
-                        {where}
-                        {who && (
-                          <span className="text-slate-400"> · {who}</span>
-                        )}
+                      <span className="shrink-0 text-xs text-slate-400">
+                        added by {who ?? "—"}
                       </span>
                     </Link>
                   </li>
                 );
               })}
             </ul>
-
-            {/* The two ways forward, at the end of the card. */}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href="/new"
-                className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 font-semibold text-white transition hover:bg-slate-800"
-              >
-                + Add a place
-              </Link>
-
-              <Link
-                href="/about"
-                className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-5 font-semibold text-slate-800 transition hover:bg-slate-50"
-              >
-                How it works
-              </Link>
-            </div>
           </Card>
         </section>
       )}
