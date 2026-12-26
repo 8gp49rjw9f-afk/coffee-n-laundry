@@ -94,9 +94,49 @@ header {
   z-index: 1000;
 }
 
-/* Leaflet's panes go up to 800; keep the map under the header. */
-.leaflet-pane,
-.leaflet-top,
-.leaflet-bottom {
-  z-index: 400 !important;
+/*
+ * THE `!important` ON EVERY PANE IS WHAT HID THE PINS ON AN IPHONE,
+ * AND IT IS REMOVED HERE.
+ *
+ * Reported: on an iPhone the map opened with "24 places shown" under
+ * it and not one pin drawn. The pins appeared only after a drag
+ * ended — a gesture that forces Leaflet to reorder and repaint its
+ * layers. On a desktop the same page was always correct.
+ *
+ * WHAT THIS RULE DID. Leaflet stacks its own panes in a fixed order:
+ * tiles at 200, overlays at 400, markers at 600, popups at 700. That
+ * order is the whole mechanism by which a pin is drawn ON TOP of the
+ * map it sits on. Flattening all of them to 400 with `!important` put
+ * the marker pane on a level with the tile pane, and where two
+ * elements share a z-index the one later in the DOM paints on top.
+ * On a phone that left the markers underneath.
+ *
+ * WHY ONLY iOS. Mobile Safari composites the map into its own
+ * hardware-accelerated layer, and promoting a layer creates a new
+ * stacking context — at which point the flattened z-index decides the
+ * outcome instead of Leaflet's own order. Desktop rendering does not
+ * promote the same way, so the flattened value was harmless there.
+ * That is why this survived so long: it only ever broke on a phone.
+ *
+ * WHAT THE RULE WAS FOR. The note above it says "keep the map under
+ * the header", and the header sits at 1000. That intent is about the
+ * MAP AS A WHOLE — one box on the page — not about each of Leaflet's
+ * internal layers. It is served by the `.leaflet-container` rule
+ * below, which is both narrower and truer to what was meant:
+ * Leaflet's panes stay inside a container that is itself capped below
+ * the header, so no pane needs touching to achieve it.
+ *
+ * A CONTAINER THAT FORMS A STACKING CONTEXT also keeps every pane
+ * inside it, so the cap cannot leak onto a sibling card. `isolation:
+ * isolate` does that without a z-index of its own, which matters: this
+ * element's own stacking is already handled by the map's wrapper.
+ *
+ * TESTED AGAINST: Leaflet 1.9.4, whose pane z-indexes are set in
+ * .leaflet-tile-pane etc. and must not be overridden. If a pane ever
+ * genuinely needs to move, target THAT pane by name — never the whole
+ * set at once, which is the mistake being undone here.
+ */
+.leaflet-container {
+  z-index: 0;
+  isolation: isolate;
 }
