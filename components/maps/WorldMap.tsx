@@ -50,6 +50,49 @@ const NORTH_LIMIT = 76;
 const SOUTH_LIMIT = -56;
 
 /*
+ * THE OPENING CENTRE AND ZOOM COME FROM site_settings.
+ *
+ * The admin panel has carried three Map fields — Latitude, Longitude,
+ * Zoom, in SettingsForm.tsx — since the settings table was written,
+ * and until now none of them reached the map: this file hard-coded
+ * `center={[20, 0]}` and `zoom={2}`. Changing Latitude in the admin
+ * did nothing whatsoever, which is the worst kind of dead control.
+ *
+ * They are clamped ONCE, below, rather than passed straight through,
+ * and each clamp answers a specific thing that would otherwise go
+ * wrong invisibly:
+ *
+ *   ZOOM. A stored value below `minZoom` or above `maxZoom` is not
+ *   refused by Leaflet — it is silently corrected to the bound. The
+ *   admin would see 1 in the field, 2 on the map, and no explanation.
+ *   Clamping here means the number in the field is either honoured or
+ *   visibly bounded at 2 and 17, which is the same range the container
+ *   and the TileLayer already use.
+ *
+ *   LATITUDE. `ClampLatitude` pulls the view back to 76 north and 56
+ *   south after every dragend and zoomend. A stored 80 would not be
+ *   ignored — it would be corrected on the first gesture, so the map
+ *   would appear to drift south on its own. Bounding it up front makes
+ *   the same limit apply to the opening view.
+ *
+ *   LONGITUDE IS NOT BOUNDED, on purpose: the map wraps east and west
+ *   without limit, so every value is already valid. A stored 100 opens
+ *   over Asia; a stored 200 opens over the Pacific, on the first copy
+ *   of the world, which is a legitimate place to be.
+ *
+ * `Number(x) || 0` is the last guard: a column that is null, empty or
+ * malformed in a database mid-migration becomes 0 — latitude 0,
+ * longitude 0, the centre of the world — rather than NaN, which
+ * Leaflet renders as a blank grey container with no error.
+ *
+ * AND THE PIN CEILING IS KEYED OFF THE ZOOM LEVEL, which is why the
+ * state below starts at `initialZoom` rather than at 2. A map opening
+ * at zoom 5 with a stale `zoom` of 2 would draw the full unfiltered
+ * list on its first frame and then correct itself — a flash of every
+ * pin on the site, on the one screen that is meant to open quiet.
+ */
+
+/*
  * THE CLAMP THAT FROZE THE MAP ON A PHONE, AND WHAT FIXED IT.
  *
  * The first version listened on `move` and pushed the centre back on
@@ -301,6 +344,8 @@ function TheMap({
   drawerPx,
   onZoom,
   onBounds,
+  centre,
+  initialZoom,
 }: {
   places: PlaceWithFreshness[];
   visible: PlaceWithFreshness[];
@@ -314,6 +359,8 @@ function TheMap({
   drawerPx: number;
   onZoom: (z: number) => void;
   onBounds: (b: BoundsLike) => void;
+  centre: [number, number];
+  initialZoom: number;
 }) {
   /* Each copy hides its controls at the breakpoint where its twin is
      shown, so only one set is ever on screen. */
@@ -346,8 +393,8 @@ function TheMap({
        * change of provider, not a change of number.
        */}
       <MapContainer
-        center={[20, 0]}
-        zoom={2}
+        center={centre}
+        zoom={initialZoom}
         minZoom={2}
         maxZoom={17}
         /* Leaflet's own control is a tall rounded bar down the left
@@ -477,6 +524,9 @@ export default function WorldMap({
   onWhereAmI,
   onSelect,
   panel,
+  defaultLat = 20,
+  defaultLng = 0,
+  defaultZoom = 2,
 }: {
   places: PlaceWithFreshness[];
   selectedId: string | null;
@@ -486,8 +536,27 @@ export default function WorldMap({
   onWhereAmI?: () => void;
   onSelect: (id: string | null) => void;
   panel?: React.ReactNode;
+  /* The three settings, defaulted to the old hard-coded values so a
+     caller that does not pass them still opens where it always did. */
+  defaultLat?: number;
+  defaultLng?: number;
+  defaultZoom?: number;
 }) {
-  const [zoom, setZoom] = useState(2);
+  /*
+   * The clamp, and the only place it happens. See the long note at the
+   * top of this file for why each bound is what it is.
+   */
+  const centre = useMemo<[number, number]>(
+    () => [
+      Math.min(NORTH_LIMIT, Math.max(SOUTH_LIMIT, Number(defaultLat) || 0)),
+      Number(defaultLng) || 0,
+    ],
+    [defaultLat, defaultLng]
+  );
+
+  const initialZoom = Math.max(2, Math.min(17, Number(defaultZoom) || 2));
+
+  const [zoom, setZoom] = useState(initialZoom);
   const [bounds, setBounds] = useState<BoundsLike | null>(null);
 
   const panelOpen = Boolean(panel);
@@ -536,6 +605,8 @@ export default function WorldMap({
             drawerPx={panelOpen ? PHONE_DRAWER_PX : 0}
             onZoom={setZoom}
             onBounds={setBounds}
+            centre={centre}
+            initialZoom={initialZoom}
           />
 
           {/*
@@ -579,6 +650,8 @@ export default function WorldMap({
             drawerPx={0}
             onZoom={setZoom}
             onBounds={setBounds}
+            centre={centre}
+            initialZoom={initialZoom}
           />
         </div>
       </div>

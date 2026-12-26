@@ -16,17 +16,28 @@ import type { PlaceWithFreshness, MapFilters } from "@/lib/types";
  * server round-trip. `today` is a timestamp from the server: the
  * "verified N days ago" line must not be computed with Date.now(),
  * or the server and browser disagree and React rebuilds the tree.
+ *
+ * The three `default*` props are passed straight through and are not
+ * touched here. This component is about what is shown; WorldMap is
+ * about where it is shown. Keeping the two apart is why the centre can
+ * change without anything in this file moving.
  */
 
 export default function MapView({
   places,
   bucketUrl,
   today,
+  defaultLat,
+  defaultLng,
+  defaultZoom,
   showFilters = true,
 }: {
   places: PlaceWithFreshness[];
   bucketUrl: string;
   today: number;
+  defaultLat: number;
+  defaultLng: number;
+  defaultZoom: number;
   showFilters?: boolean;
 }) {
   const [filters, setFilters] = useState<MapFilters>({
@@ -123,6 +134,9 @@ export default function MapView({
 
       <WorldMap
         places={visible}
+        defaultLat={defaultLat}
+        defaultLng={defaultLng}
+        defaultZoom={defaultZoom}
         selectedId={selectedId}
         me={nearMe}
         request={flyRequest}

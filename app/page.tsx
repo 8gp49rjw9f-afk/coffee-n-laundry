@@ -33,6 +33,10 @@ import { getSettings } from "@/lib/services/settings";
  * — not a pair of buttons at the foot of the page, after the reader
  * has scrolled past everything. "How it works" is unchanged in the
  * hamburger for anyone who goes looking.
+ *
+ * THE THREE MAP SETTINGS TRAVEL FROM HERE — see the note in
+ * components/maps/WorldMap.tsx. `settings` was already read on this
+ * page for the tagline, so they cost no extra query.
  */
 
 export default async function HomePage() {
@@ -71,6 +75,9 @@ export default async function HomePage() {
         places={places}
         bucketUrl={bucketUrl}
         today={today}
+        defaultLat={settings.map_default_lat}
+        defaultLng={settings.map_default_lng}
+        defaultZoom={settings.map_default_zoom}
         showFilters
       />
 
