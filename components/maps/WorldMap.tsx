@@ -203,7 +203,28 @@ function MapState({
       onBounds(map.getBounds());
     }
 
-    update();
+    /*
+     * THE BLANK MAP ON OPEN, AND WHY IT WAS BLANK.
+     *
+     * This used to call `update()` straight away, and the first call
+     * was the bug. Leaflet answers `getBounds()` before the initial
+     * view is settled with a box that contains nothing — not null,
+     * so the test in WorldMap ("bounds ? filter : show everything")
+     * took the filtering branch, and the box rejected every pin at
+     * once. The map opened empty and stayed empty until the first
+     * drag fired `moveend` and recomputed from a real view.
+     *
+     * Reported as "no place is on the map until I move it, then they
+     * all appear" — which is exactly this: one bad measurement at
+     * mount, corrected by the first gesture.
+     *
+     * `isValid()` is false for that uninitialised box, so the read is
+     * deferred to `whenReady`, which fires once the view is set. The
+     * listeners below are registered either way: whatever happens at
+     * mount, the first real gesture must still update the bounds.
+     */
+    if (map.getBounds().isValid()) update();
+    else map.whenReady(update);
 
     map.on("zoomend", update);
     map.on("moveend", update);
