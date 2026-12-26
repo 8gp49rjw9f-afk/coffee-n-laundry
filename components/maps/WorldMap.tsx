@@ -188,6 +188,57 @@ const PHONE_DRAWER_PX = 300;
  * inside the map, and nowhere else.
  */
 
+/*
+ * =====================================================================
+ * THE BLANK MAP ON AN IPHONE, AND WHAT IT ACTUALLY WAS
+ * =====================================================================
+ *
+ * Reported: on an iPhone the map opened showing none of the pins, and
+ * they appeared once the map had been dragged and the finger lifted —
+ * the gesture had to move the map, not merely end. On a desktop the
+ * same page was always correct.
+ *
+ * The badge on the map read "0 of 24 pins" on arrival and "14 of 24"
+ * after the drag, and that is what settled it. The badge prints
+ * `visible.length` of `places.length`, and the first of those two is
+ * the list AFTER the bounds filter. Zero therefore meant the filter
+ * had rejected every pin: the bounds measured here did not describe
+ * the view Leaflet was actually showing.
+ *
+ * WHY THE MEASUREMENT AT MOUNT WAS WRONG. MapContainer is handed
+ * `center` and `zoom`, and Leaflet settles that view as it
+ * initialises. A read taken from a child effect can land before the
+ * settling finishes and describe a different frame — and on a phone,
+ * where the map is composited differently, that is reliably what
+ * happened. The box was a perfectly valid LatLngBounds, merely the
+ * wrong one, which is why an `isValid()` guard did not catch it: it
+ * tests whether the box exists, not whether it is the right box.
+ *
+ * WHY NOTHING HERE MEASURES AT MOUNT ANY MORE. There is no moment
+ * inside this component at which the view is known to be final, so
+ * this stops guessing and waits. Bounds are reported only when
+ * Leaflet itself says the view has moved and settled: `moveend`,
+ * which fires after the initial view is committed as well as after
+ * every gesture.
+ *
+ * WHAT THE PARENT DOES WITH null. WorldMap treats null bounds as "do
+ * not filter" and draws the whole list. That is the right opening
+ * state, and it is what the desktop build was showing by luck of
+ * timing. It also means the page can never open blank while waiting.
+ *
+ * AND THE FIRST moveend DOES ARRIVE without anyone touching the
+ * screen, because Leaflet emits it once the initial view is
+ * committed. If a build ever withheld it, the worst case is a map
+ * drawing all the pins rather than the ones in frame — a far better
+ * failure than a blank map, which is precisely why the no-filter
+ * default is worth having.
+ *
+ * THE ZOOM IS STILL SENT IMMEDIATELY, and that is a different
+ * question. getZoom() is correct as soon as the map exists, and the
+ * pin ceiling below keys off it, so withholding it would draw the
+ * opening frame at the wrong ceiling.
+ */
+
 function MapState({
   onZoom,
   onBounds,
@@ -198,40 +249,26 @@ function MapState({
   const map = useMap();
 
   useEffect(() => {
-    function update() {
-      onZoom(map.getZoom());
+    function reportBounds() {
       onBounds(map.getBounds());
     }
 
-    /*
-     * THE BLANK MAP ON OPEN, AND WHY IT WAS BLANK.
-     *
-     * This used to call `update()` straight away, and the first call
-     * was the bug. Leaflet answers `getBounds()` before the initial
-     * view is settled with a box that contains nothing — not null,
-     * so the test in WorldMap ("bounds ? filter : show everything")
-     * took the filtering branch, and the box rejected every pin at
-     * once. The map opened empty and stayed empty until the first
-     * drag fired `moveend` and recomputed from a real view.
-     *
-     * Reported as "no place is on the map until I move it, then they
-     * all appear" — which is exactly this: one bad measurement at
-     * mount, corrected by the first gesture.
-     *
-     * `isValid()` is false for that uninitialised box, so the read is
-     * deferred to `whenReady`, which fires once the view is set. The
-     * listeners below are registered either way: whatever happens at
-     * mount, the first real gesture must still update the bounds.
-     */
-    if (map.getBounds().isValid()) update();
-    else map.whenReady(update);
+    /* The zoom is known at once and is safe to send. */
+    onZoom(map.getZoom());
 
-    map.on("zoomend", update);
-    map.on("moveend", update);
+    map.on("moveend", reportBounds);
+
+    /*
+     * The zoom is re-read on zoomend, and the bounds are deliberately
+     * NOT: a zoom can settle while the view is still adjusting, which
+     * is the measurement that was wrong in the first place. The
+     * moveend that follows it carries the correct box anyway.
+     */
+    map.on("zoomend", () => onZoom(map.getZoom()));
 
     return () => {
-      map.off("zoomend", update);
-      map.off("moveend", update);
+      map.off("moveend", reportBounds);
+      map.off("zoomend", reportBounds);
     };
   }, [map, onZoom, onBounds]);
 
